@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Campus Canteen Copilot — Architecture & Workflow</title>
+    <!-- Modern Google Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+    <!-- Mermaid.js Library for Web Rendering -->
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+    <style>
+        :root {
+            --bg-color: #0F172A;
+            --card-bg: #1E293B;
+            --accent-teal: #14B8A6;
+            --accent-blue: #3B82F6;
+            --text-primary: #F8FAFC;
+            --text-secondary: #94A3B8;
+            --border-color: #334155;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+            margin: 0;
+            padding: 40px 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .container {
+            max-width: 1100px;
+            width: 100%;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        h1 {
+            font-size: 2.2rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #38BDF8, #818CF8);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 8px;
+        }
+
+        p.subtitle {
+            color: var(--text-secondary);
+            font-size: 1.05rem;
+        }
+
+        .card {
+            background-color: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 28px;
+            margin-bottom: 30px;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);
+        }
+
+        .card h2 {
+            font-size: 1.35rem;
+            color: var(--accent-teal);
+            margin-top: 0;
+            margin-bottom: 16px;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 10px;
+        }
+
+        .mermaid {
+            background-color: #0F172A;
+            border-radius: 8px;
+            padding: 20px;
+            overflow-x: auto;
+            display: flex;
+            justify-content: center;
+        }
+
+        .copy-box {
+            position: relative;
+            background-color: #090D16;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 16px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.85rem;
+            color: #7DD3FC;
+            overflow-x: auto;
+            white-space: pre;
+        }
+
+        .copy-btn {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            background-color: var(--accent-blue);
+            color: white;
+            border: none;
+            padding: 6px 14px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.8rem;
+            transition: all 0.2s ease;
+        }
+
+        .copy-btn:hover {
+            background-color: #2563EB;
+        }
+
+        .badge-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 16px;
+            margin-top: 20px;
+        }
+
+        .badge-item {
+            background-color: #0F172A;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 14px;
+        }
+
+        .badge-title {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .badge-val {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: #38BDF8;
+            margin-top: 4px;
+        }
+
+        footer {
+            text-align: center;
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+            margin-top: 40px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>Campus Canteen Copilot</h1>
+        <p class="subtitle">Interactive System Architecture & Managerial Workflow Diagram</p>
+    </header>
+
+    <!-- Key Metrics Cards -->
+    <div class="badge-grid" style="margin-bottom: 30px;">
+        <div class="badge-item">
+            <div class="badge-title">LLM Engine</div>
+            <div class="badge-val">Gemma 3 1B (Local)</div>
+        </div>
+        <div class="badge-item">
+            <div class="badge-title">Embedding Model</div>
+            <div class="badge-val">EmbeddingGemma (768d)</div>
+        </div>
+        <div class="badge-item">
+            <div class="badge-title">Vector Database</div>
+            <div class="badge-val">ChromaDB (Cosine Space)</div>
+        </div>
+        <div class="badge-item">
+            <div class="badge-title">RAG Type</div>
+            <div class="badge-val">Hybrid (Vector + Rules)</div>
+        </div>
+    </div>
+
+    <!-- Section 1: System Architecture Diagram -->
+    <div class="card">
+        <h2>1. Visual End-to-End System Architecture</h2>
+        <div class="mermaid">
+flowchart TD
+    subgraph Data ["📁 Data Layer"]
+        JSON["menu.json (Canteen Menu)"]
+        UPLOADS["uploads/ (.pdf, .docx, .txt)"]
+    end
+
+    subgraph Ingest ["⚙️ Processing & Ingestion"]
+        PARSER["document_parser.py"]
+        CHUNKER["Text Chunker (800 / 100 overlap)"]
+        EMBED["Ollama: embeddinggemma (768d)"]
+    end
+
+    subgraph VectorDB ["💾 Storage Layer"]
+        CHROMA[("ChromaDB Vector Store<br/>./chroma_db")]
+    end
+
+    subgraph Engine ["🧠 Hybrid RAG Engine"]
+        Q_VEC["Query Embedding"]
+        VEC_SEARCH["Vector Similarity Search"]
+        FILTER["Rule Filter: filter_menu_items()<br/>• Budget Regex (&lt; ₹80)<br/>• Veg/Non-Veg Booleans<br/>• Spice Level Match"]
+        PROMPT["Context Assembly"]
+        LLM["Ollama: gemma3:1b"]
+    end
+
+    subgraph UI ["🖥️ Web Presentation"]
+        APP["Streamlit UI (app.py)"]
+        CHAT["User Chat Window"]
+        INSPECTOR["RAG Verification Inspector"]
+    end
+
+    JSON --> Ingest
+    UPLOADS --> PARSER --> CHUNKER --> EMBED --> CHROMA
+    APP --> CHAT --> Q_VEC --> VEC_SEARCH --> CHROMA
+    CHROMA --> VEC_SEARCH --> FILTER --> PROMPT --> LLM --> CHAT
+    CHROMA --> INSPECTOR
+        </div>
+    </div>
+
+    <!-- Section 2: Managerial Sequence Workflow -->
+    <div class="card">
+        <h2>2. Managerial Sequence & Data Flow</h2>
+        <div class="mermaid">
+sequenceDiagram
+    autonumber
+    actor User as Student / User
+    participant UI as Streamlit Web App
+    participant Engine as RAG Engine (rag.py)
+    participant Embed as Ollama Embedder
+    participant DB as ChromaDB Store
+    participant LLM as Gemma 3 1B LLM
+
+    User->>UI: Input: "Spicy veg food under ₹80"
+    UI->>Engine: Process Query
+    Engine->>Embed: Convert text to 768d vector
+    Embed-->>Engine: Return Vector
+    Engine->>DB: Query Top 10 Nearest Vectors
+    DB-->>Engine: Return Top Candidate Documents
+    Engine->>Engine: Apply Strict Rules (Price <= ₹80 & Veg == True)
+    Engine->>LLM: Pass Filtered Candidates + Strict Prompt
+    LLM-->>Engine: Return Generated Grounded Recommendation
+    Engine-->>UI: Output Answer & Raw RAG Scores
+    UI-->>User: Display Recommendation Cards + RAG Proof
+        </div>
+    </div>
+
+    <!-- Section 3: Pasteable Code for Website / Notion / Confluence -->
+    <div class="card">
+        <h2>3. Raw Copy-Pasteable Code (For Notion / GitHub / Website)</h2>
+        <p style="color: var(--text-secondary); font-size: 0.9rem;">Copy the Mermaid block below to embed this workflow diagram directly into Notion, GitHub Readme, Confluence, or any HTML website using Mermaid.js.</p>
+        
+        <div class="copy-box">
+            <button class="copy-btn" onclick="copyCode()">Copy Code</button>
+<code id="mermaid-code">```mermaid
+flowchart TD
+    subgraph Data ["📁 Data Layer"]
+        JSON["menu.json (Canteen Menu)"]
+        UPLOADS["uploads/ (.pdf, .docx, .txt)"]
+    end
+
+    subgraph Ingest ["⚙️ Processing & Ingestion"]
+        PARSER["document_parser.py"]
+        CHUNKER["Text Chunker (800 / 100 overlap)"]
+        EMBED["Ollama: embeddinggemma (768d)"]
+    end
+
+    subgraph VectorDB ["💾 Storage Layer"]
+        CHROMA[("ChromaDB Vector Store ./chroma_db")]
+    end
+
+    subgraph Engine ["🧠 Hybrid RAG Engine"]
+        Q_VEC["Query Embedding"]
+        VEC_SEARCH["Vector Similarity Search"]
+        FILTER["Rule Filter: filter_menu_items() - Budget & Veg Checks"]
+        PROMPT["Context Assembly"]
+        LLM["Ollama: gemma3:1b"]
+    end
+
+    subgraph UI ["🖥️ Web Presentation"]
+        APP["Streamlit UI (app.py)"]
+        CHAT["User Chat Window"]
+        INSPECTOR["RAG Inspector Panel"]
+    end
+
+    JSON --> Ingest
+    UPLOADS --> PARSER --> CHUNKER --> EMBED --> CHROMA
+    APP --> CHAT --> Q_VEC --> VEC_SEARCH --> CHROMA
+    CHROMA --> VEC_SEARCH --> FILTER --> PROMPT --> LLM --> CHAT
+    CHROMA --> INSPECTOR
+```</code>
+        </div>
+    </div>
+</div>
+
+<footer>
+    Campus Canteen Copilot — Managerial & Architecture Documentation
+</footer>
+
+<script>
+    mermaid.initialize({ startOnLoad: true, theme: 'dark' });
+
+    function copyCode() {
+        const codeText = document.getElementById('mermaid-code').innerText;
+        navigator.clipboard.writeText(codeText).then(() => {
+            const btn = document.querySelector('.copy-btn');
+            btn.innerText = 'Copied!';
+            setTimeout(() => btn.innerText = 'Copy Code', 2000);
+        });
+    }
+</script>
+
+</body>
+</html>

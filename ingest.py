@@ -1,0 +1,206 @@
+import json
+import os
+import sys
+import requests
+import chromadb
+from document_parser import parse_document
+
+if hasattr(sys.stdout, "reconfigure"):
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")
+    except Exception:
+        pass
+
+OLLAMA_URL = "http://localhost:11434"
+EMBEDDING_MODEL = "embeddinggemma"
+
+CHROMA_DB_DIR = "./chroma_db"
+COLLECTION_NAME = "campus_canteen"
+
+MENU_FILE = "menu.json"
+
+
+def get_embedding(text):
+    response = requests.post(
+        f"{OLLAMA_URL}/api/embed",
+        json={
+            "model": EMBEDDING_MODEL,
+            "input": text
+        },
+        timeout=120
+    )
+
+    response.raise_for_status()
+
+    return response.json()["embeddings"][0]
+
+
+UPLOADS_DIR = "uploads"
+
+
+def chunk_text(text: str, chunk_size: int = 800, overlap: int = 100) -> list[str]:
+    """Splits text into chunks with overlap."""
+    chunks = []
+    if not text.strip():
+        return chunks
+    start = 0
+    while start < len(text):
+        end = start + chunk_size
+        chunks.append(text[start:end].strip())
+        start += (chunk_size - overlap)
+    return chunks
+
+
+def run_ingestion():
+
+    print("Starting ingestion...")
+
+    # Load menu items if menu.json exists
+    menu_items = []
+    menu_path = MENU_FILE if os.path.exists(MENU_FILE) else os.path.join("data", "menu.json")
+    if os.path.exists(menu_path):
+        try:
+            with open(menu_path, "r", encoding="utf-8") as file:
+                menu_items = json.load(file)
+            print(f"Menu items found in {menu_path}: {len(menu_items)}")
+        except Exception as e:
+            print(f"Warning: Failed to load menu file: {e}")
+    else:
+        print("menu.json not found, skipping menu loading.")
+
+    client = chromadb.PersistentClient(
+        path=CHROMA_DB_DIR
+    )
+
+    try:
+        client.delete_collection(
+            COLLECTION_NAME
+        )
+    except Exception:
+        pass
+
+    collection = client.get_or_create_collection(
+        name=COLLECTION_NAME,
+        metadata={
+            "hnsw:space": "cosine"
+        }
+    )
+
+    documents = []
+    embeddings = []
+    metadatas = []
+    ids = []
+
+    print()
+    print("Creating embeddings...")
+    print()
+
+    # Process menu items
+    for index, item in enumerate(menu_items):
+        name = item.get("name", "")
+        print(f"Embedding menu item [{index + 1}/{len(menu_items)}]: {name}")
+
+        text = f"""
+Food: {item.get('name', '')}
+Price: ₹{item.get('price', '')}
+Category: {item.get('category', '')}
+Vegetarian: {item.get('vegetarian', '')}
+Spice Level: {item.get('spice_level', '')}
+Protein: {item.get('protein', 'Not specified')}
+Calories: {item.get('calories', 'Not specified')}
+Nutrition: {item.get('nutrition', '')}
+Rating: {item.get('rating', '')}
+Available: {item.get('available', '')}
+Best For: {item.get('best_for', '')}
+"""
+        embedding = get_embedding(text)
+        documents.append(text.strip())
+        embeddings.append(embedding)
+
+        veg_val = item.get("vegetarian")
+        if isinstance(veg_val, str):
+            veg_val = veg_val.lower() == "true"
+        else:
+            veg_val = bool(veg_val)
+
+        avail_val = item.get("available")
+        if isinstance(avail_val, str):
+            avail_val = avail_val.lower() == "true"
+        else:
+            avail_val = bool(avail_val)
+
+        metadatas.append({
+            "name": str(item.get("name", "")),
+            "price": float(item.get("price", 0)),
+            "category": str(item.get("category", "")),
+            "vegetarian": veg_val,
+            "spice_level": str(item.get("spice_level", "")),
+            "protein": str(item.get("protein", "Not specified")),
+            "calories": str(item.get("calories", "Not specified")),
+            "nutrition": str(item.get("nutrition", "")),
+            "rating": float(item.get("rating", 0.0)),
+            "available": avail_val,
+            "best_for": str(item.get("best_for", ""))
+        })
+        ids.append(f"food_{index}")
+
+    # Process uploaded documents
+    if os.path.exists(UPLOADS_DIR):
+        files = [f for f in os.listdir(UPLOADS_DIR) if os.path.isfile(os.path.join(UPLOADS_DIR, f))]
+        print(f"Found {len(files)} files in {UPLOADS_DIR} folder.")
+        
+        doc_count = 0
+        for filename in files:
+            file_path = os.path.join(UPLOADS_DIR, filename)
+            print(f"Parsing document: {filename}")
+            try:
+                content = parse_document(file_path)
+                chunks = chunk_text(content)
+                print(f"  Split into {len(chunks)} chunks.")
+                
+                for chunk_idx, chunk in enumerate(chunks):
+                    doc_count += 1
+                    # Format chunk text
+                    chunk_text_to_embed = f"Document: {filename} | Chunk {chunk_idx + 1}\nContent: {chunk}"
+                    
+                    embedding = get_embedding(chunk_text_to_embed)
+                    documents.append(chunk_text_to_embed)
+                    embeddings.append(embedding)
+                    
+                    metadatas.append({
+                        "name": f"{filename} (Chunk {chunk_idx + 1})",
+                        "price": 0.0,
+                        "category": "Document Chunk",
+                        "vegetarian": True,
+                        "spice_level": "N/A",
+                        "protein": "N/A",
+                        "calories": "N/A",
+                        "nutrition": "N/A",
+                        "rating": 0.0,
+                        "available": True,
+                        "best_for": "Document Reference"
+                    })
+                    ids.append(f"doc_{filename}_{chunk_idx}")
+            except Exception as e:
+                print(f"Error parsing {filename}: {e}")
+
+    if documents:
+        collection.add(
+            ids=ids,
+            documents=documents,
+            embeddings=embeddings,
+            metadatas=metadatas
+        )
+
+    print()
+    print("=" * 40)
+    print("INGESTION SUCCESSFUL")
+    print("=" * 40)
+    print(f"Total items stored: {len(documents)}")
+    print(f"Database: {CHROMA_DB_DIR}")
+    print(f"Collection: {COLLECTION_NAME}")
+    print("=" * 40)
+
+
+if __name__ == "__main__":
+    run_ingestion()

@@ -1,0 +1,7 @@
+streamlit>=1.30.0
+chromadb>=0.4.22
+ollama>=0.1.6
+pypdf
+python-docx
+reportlab
+requests

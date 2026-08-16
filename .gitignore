@@ -1,0 +1,21 @@
+# Python virtual environment
+.venv/
+venv/
+ENV/
+
+# Python bytecode & cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+
+# Database & local data builds
+chroma_db/
+
+# OS metadata
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
