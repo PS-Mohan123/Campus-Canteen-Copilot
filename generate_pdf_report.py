@@ -254,6 +254,158 @@ def create_pdf(filename="Campus_Canteen_Copilot_Executive_Manager_Report.pdf"):
         ('VALIGN', (0,0), (-1,-1), 'TOP'),
     ]))
     story.append(comp_table)
+    story.append(Spacer(1, 10))
+
+    # Section 4: Comprehensive File-by-File Codebase Clarification
+    story.append(Paragraph("4. Comprehensive File-by-File Codebase Breakdown", h1_style))
+    story.append(Paragraph(
+        "Below is the complete technical clarification of every file and directory in the <b>Campus Canteen Copilot</b> repository:",
+        body_style
+    ))
+
+    file_headers = ["File / Path", "Core Purpose", "Key Functions / Responsibilities"]
+    file_data = [
+        [Paragraph(f"<b>{h}</b>", ParagraphStyle('FTH', parent=body_style, fontName='Helvetica-Bold', textColor=PRIMARY)) for h in file_headers],
+        [
+            Paragraph("<code>app.py</code>", body_style),
+            Paragraph("Streamlit User Interface & RAG Inspector", body_style),
+            Paragraph("Frontend dashboard. Features custom CSS badges, dataset uploader sidebar, preset query shortcuts, and live RAG verification panel showing raw similarity percentages.", body_style)
+        ],
+        [
+            Paragraph("<code>rag.py</code>", body_style),
+            Paragraph("RAG Engine & Local LLM Integration", body_style),
+            Paragraph("Core backend. Connects to Ollama (<code>embeddinggemma</code> & <code>gemma3:1b</code>), executes vector retrieval from ChromaDB, applies rule-based filtering (<code>filter_menu_items</code>), and generates grounded answers.", body_style)
+        ],
+        [
+            Paragraph("<code>ingest.py</code>", body_style),
+            Paragraph("Vector Indexing & Data Pipeline", body_style),
+            Paragraph("Ingests <code>menu.json</code> & uploaded files from <code>uploads/</code>. Chunks text (800 chars / 100 overlap), generates embeddings, and persists metadata into ChromaDB vector store.", body_style)
+        ],
+        [
+            Paragraph("<code>document_parser.py</code>", body_style),
+            Paragraph("Multi-Format Document Extractor", body_style),
+            Paragraph("Extracts plain text from PDF (<code>pypdf</code>), DOCX (<code>python-docx</code>), and TXT files for ingestion into vector database.", body_style)
+        ],
+        [
+            Paragraph("<code>generate_pdf_report.py</code>", body_style),
+            Paragraph("Executive PDF Generator Script", body_style),
+            Paragraph("Uses ReportLab and custom <code>NumberedCanvas</code> to produce executive documentation and architectural reports.", body_style)
+        ],
+        [
+            Paragraph("<code>data/menu.json</code>", body_style),
+            Paragraph("Structured Canteen Menu Dataset", body_style),
+            Paragraph("Contains food items with detailed metadata (price, protein, calories, vegetarian status, spice level, rating, availability).", body_style)
+        ],
+        [
+            Paragraph("<code>requirements.txt</code>", body_style),
+            Paragraph("Python Package Dependencies", body_style),
+            Paragraph("Specifies required libraries: <code>streamlit</code>, <code>chromadb</code>, <code>ollama</code>, <code>pypdf</code>, <code>python-docx</code>, <code>reportlab</code>, <code>requests</code>.", body_style)
+        ],
+        [
+            Paragraph("<code>README.md</code>", body_style),
+            Paragraph("Technical & Setup Documentation", body_style),
+            Paragraph("System setup guide, ASCII architecture workflows, example query matrices, and technical design notes for engineering interviews.", body_style)
+        ],
+        [
+            Paragraph("<code>architecture_diagram.html</code>", body_style),
+            Paragraph("Interactive Diagram Presentation", body_style),
+            Paragraph("Standalone HTML webpage rendering dark-mode Mermaid.js flowchart and sequence diagrams for the system workflow.", body_style)
+        ],
+        [
+            Paragraph("<code>.gitignore</code>", body_style),
+            Paragraph("Version Control Filter", body_style),
+            Paragraph("Excludes <code>.venv/</code>, Python bytecode (<code>__pycache__/</code>), logs, and local database storage (<code>chroma_db/</code>).", body_style)
+        ],
+        [
+            Paragraph("<code>chroma_db/</code>", body_style),
+            Paragraph("Persistent Local Vector Database", body_style),
+            Paragraph("Stores 768-dimensional vector embeddings, HNSW index files, and SQLite metadata locally on disk.", body_style)
+        ],
+        [
+            Paragraph("<code>uploads/</code>", body_style),
+            Paragraph("Custom User Document Storage", body_style),
+            Paragraph("Workspace directory holding user-uploaded files for dynamic document chunking and retrieval.", body_style)
+        ]
+    ]
+
+    file_table = Table(file_data, colWidths=[110, 130, 260])
+    file_table.setStyle(TableStyle([
+        ('BACKGROUND', (0,0), (-1,0), LIGHT_BG),
+        ('BOX', (0,0), (-1,-1), 0.5, BORDER_COLOR),
+        ('INNERGRID', (0,0), (-1,-1), 0.5, BORDER_COLOR),
+        ('TOPPADDING', (0,0), (-1,-1), 4),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 4),
+        ('LEFTPADDING', (0,0), (-1,-1), 6),
+        ('RIGHTPADDING', (0,0), (-1,-1), 6),
+        ('VALIGN', (0,0), (-1,-1), 'TOP'),
+    ]))
+    story.append(file_table)
+    story.append(Spacer(1, 10))
+
+    # Section 5: Deep-Dive Code Analysis & Line-by-Line Breakdown
+    story.append(Paragraph("5. Deep-Dive Code Analysis: ingest.py & Core Backend Modules", h1_style))
+    story.append(Paragraph(
+        "This section provides an in-depth line-by-line technical explanation of <code>ingest.py</code> (including lines 1-17 as highlighted in the active workspace) and associated core backend logic:",
+        body_style
+    ))
+
+    ingest_code_headers = ["Line Range", "Code Block / Symbol", "Technical Function & Architectural Significance"]
+    ingest_code_data = [
+        [Paragraph(f"<b>{h}</b>", ParagraphStyle('CTH', parent=body_style, fontName='Helvetica-Bold', textColor=PRIMARY)) for h in ingest_code_headers],
+        [
+            Paragraph("Lines 1 – 6", body_style),
+            Paragraph("Module Imports", body_style),
+            Paragraph("Imports standard libraries (<code>json</code>, <code>os</code>, <code>sys</code>, <code>requests</code>), vector database (<code>chromadb</code>), and custom helper <code>from document_parser import parse_document</code>.", body_style)
+        ],
+        [
+            Paragraph("Lines 8 – 12", body_style),
+            Paragraph("UTF-8 Reconfiguration", body_style),
+            Paragraph("Executes <code>sys.stdout.reconfigure(encoding='utf-8')</code> to ensure seamless printing of currency symbols (₹) across Windows PowerShell and terminal environments.", body_style)
+        ],
+        [
+            Paragraph("Lines 14 – 20", body_style),
+            Paragraph("Global System Configuration", body_style),
+            Paragraph("Defines Ollama endpoint (<code>http://localhost:11434</code>), embedding model (<code>embeddinggemma</code>), vector storage path (<code>./chroma_db</code>), collection name (<code>campus_canteen</code>), and default menu file (<code>menu.json</code>).", body_style)
+        ],
+        [
+            Paragraph("Lines 23 – 36", body_style),
+            Paragraph("<code>get_embedding(text)</code>", body_style),
+            Paragraph("Issues an HTTP POST request to Ollama's <code>/api/embed</code> endpoint with input text and returns a 768-dimensional dense vector representation.", body_style)
+        ],
+        [
+            Paragraph("Lines 41 – 51", body_style),
+            Paragraph("<code>chunk_text(text)</code>", body_style),
+            Paragraph("Splits large document text into 800-character windows with 100-character overlap to preserve semantic continuity across chunk boundaries.", body_style)
+        ],
+        [
+            Paragraph("Lines 54 – 93", body_style),
+            Paragraph("ChromaDB Initialization", body_style),
+            Paragraph("Instantiates <code>chromadb.PersistentClient</code>, resets existing collection, and initializes a new collection with <code>hnsw:space = cosine</code> distance metric.", body_style)
+        ],
+        [
+            Paragraph("Lines 98 – 146", body_style),
+            Paragraph("Menu Metadata Indexing", body_style),
+            Paragraph("Iterates through <code>menu.json</code>, formats rich food descriptions (protein, calories, rating, price, spice level), generates embeddings, and extracts typed metadata dicts for vector search filtering.", body_style)
+        ],
+        [
+            Paragraph("Lines 147 – 194", body_style),
+            Paragraph("Uploaded Document Ingestion", body_style),
+            Paragraph("Scans <code>uploads/</code> directory, parses files via <code>document_parser.py</code>, chunks text, generates embeddings, and adds document references to ChromaDB.", body_style)
+        ]
+    ]
+
+    ingest_table = Table(ingest_code_data, colWidths=[80, 130, 290])
+    ingest_table.setStyle(TableStyle([
+        ('BACKGROUND', (0,0), (-1,0), LIGHT_BG),
+        ('BOX', (0,0), (-1,-1), 0.5, BORDER_COLOR),
+        ('INNERGRID', (0,0), (-1,-1), 0.5, BORDER_COLOR),
+        ('TOPPADDING', (0,0), (-1,-1), 4),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 4),
+        ('LEFTPADDING', (0,0), (-1,-1), 6),
+        ('RIGHTPADDING', (0,0), (-1,-1), 6),
+        ('VALIGN', (0,0), (-1,-1), 'TOP'),
+    ]))
+    story.append(ingest_table)
 
     doc.build(story, canvasmaker=NumberedCanvas)
     print(f"Manager Report PDF generated successfully: {filename}")

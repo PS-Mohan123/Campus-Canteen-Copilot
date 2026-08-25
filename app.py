@@ -188,6 +188,8 @@ if st.button("🔍 Get Recommendation", type="primary", use_container_width=True
             try:
                 rag_result = run_rag_copilot(user_query, top_k=top_k)
                 
+                is_out_of_dataset = rag_result.get("is_out_of_dataset", False)
+
                 # Display AI Recommendation Section
                 st.markdown("### 🤖 Gemma 3 1B Recommendation")
                 st.markdown(
@@ -195,76 +197,152 @@ if st.button("🔍 Get Recommendation", type="primary", use_container_width=True
                     unsafe_allow_html=True
                 )
 
+                if is_out_of_dataset:
+                    st.info("ℹ️ **Out-of-Dataset Notice:** The item or topic requested is not available on the Campus Canteen menu.")
+
                 # Display RAG Verification Section
                 st.markdown("---")
-                st.markdown(f"### 🔍 RAG Verification Panel (Top {len(rag_result['retrieved_items'])} Retrieved Context Items)")
-                st.caption("This panel proves that Gemma 3 1B received ONLY these retrieved items from ChromaDB vector search as context.")
+                if is_out_of_dataset:
+                    with st.expander("🔍 RAG Vector Inspector (Nearest Database Matches for Debugging)", expanded=False):
+                        st.caption("These nearest vector items were retrieved from ChromaDB but flagged as low similarity / out-of-dataset.")
+                        for idx, item in enumerate(rag_result["retrieved_items"], start=1):
+                            if item.get("category") == "Document Chunk":
+                                st.markdown(
+                                    f"""
+                                    <div class='item-card'>
+                                        <div style='display: flex; justify-content: space-between; align-items: center;'>
+                                            <h4 style='margin:0; color:#1F2937;'>#{idx} 📄 {item['name']}</h4>
+                                            <div>
+                                                <span class='badge badge-sim'>Similarity: {item['similarity_score']}</span>
+                                                <span class='badge badge-avail'>Document Reference</span>
+                                            </div>
+                                        </div>
+                                        <details open style='font-size: 0.85rem; color: #374151; margin-top: 0.6rem;'>
+                                            <summary>Raw Document Text Sent to Gemma 3 1B</summary>
+                                            <pre style='background:#F1F5F9; padding:0.6rem; border-radius:6px; font-size:0.8rem; font-family:monospace; white-space: pre-wrap;'>{item['document']}</pre>
+                                        </details>
+                                    """,
+                                    unsafe_allow_html=True
+                                )
+                            else:
+                                is_veg = bool(item.get("vegetarian"))
+                                veg_badge = "<span class='badge badge-veg'>🌱 Vegetarian</span>" if is_veg else "<span class='badge badge-nonveg'>🍗 Non-Veg</span>"
+                                is_avail = bool(item.get("availability"))
+                                avail_badge = "<span class='badge badge-avail'>✅ In Stock</span>" if is_avail else "<span class='badge badge-out'>❌ Out of Stock</span>"
+                                price_num = float(item.get('price', 0))
+                                price_display = f"₹{int(price_num)}" if price_num.is_integer() else f"₹{price_num}"
+                                rating_val = item.get('rating')
+                                rating_display = f"{rating_val}/5" if isinstance(rating_val, (int, float)) and rating_val > 0 else str(rating_val)
 
-                for idx, item in enumerate(rag_result["retrieved_items"], start=1):
-                    if item.get("category") == "Document Chunk":
-                        st.markdown(
-                            f"""
-                            <div class='item-card'>
-                                <div style='display: flex; justify-content: space-between; align-items: center;'>
-                                    <h4 style='margin:0; color:#1F2937;'>#{idx} 📄 {item['name']}</h4>
-                                    <div>
-                                        <span class='badge badge-sim'>Similarity: {item['similarity_score']}</span>
-                                        <span class='badge badge-avail'>Document Reference</span>
+                                st.markdown(
+                                    f"""
+                                    <div class='item-card'>
+                                        <div style='display: flex; justify-content: space-between; align-items: center;'>
+                                            <h4 style='margin:0; color:#1F2937;'>#{idx} {item['name']}</h4>
+                                            <div>
+                                                <span class='badge badge-sim'>Similarity: {item['similarity_score']}</span>
+                                                <span class='badge badge-price'>{price_display}</span>
+                                            </div>
+                                        </div>
+                                        <div style='margin-top: 0.5rem;'>
+                                            <span class='badge badge-protein'>💪 Protein: {item['protein']}</span>
+                                            <span class='badge badge-price'>🔥 {item['calories']}</span>
+                                            <span class='badge badge-price'>⭐ Rating: {rating_display}</span>
+                                            <span class='badge badge-price'>⏱️ Prep: {item.get('preparation_time', 'Not specified')}</span>
+                                            <span class='badge badge-price'>🌶️ Spice: {item['spice_level']}</span>
+                                            {veg_badge}
+                                            {avail_badge}
+                                        </div>
+                                        <p style='margin-top: 0.6rem; font-size: 0.9rem; color: #4B5563;'>
+                                            <b>Best For:</b> {item['best_for']}
+                                        </p>
                                     </div>
-                                </div>
-                                <details open style='font-size: 0.85rem; color: #374151; margin-top: 0.6rem;'>
-                                    <summary>Raw Document Text Sent to Gemma 3 1B</summary>
-                                    <pre style='background:#F1F5F9; padding:0.6rem; border-radius:6px; font-size:0.8rem; font-family:monospace; white-space: pre-wrap;'>{item['document']}</pre>
-                                </details>
-                            </div>
-                            """,
-                            unsafe_allow_html=True
-                        )
-                    else:
-                        is_veg = bool(item.get("vegetarian"))
-                        veg_badge = (
-                            "<span class='badge badge-veg'>🌱 Vegetarian</span>"
-                            if is_veg
-                            else "<span class='badge badge-nonveg'>🍗 Non-Veg</span>"
-                        )
-                        is_avail = bool(item.get("availability"))
-                        avail_badge = (
-                            "<span class='badge badge-avail'>✅ In Stock</span>"
-                            if is_avail
-                            else "<span class='badge badge-out'>❌ Out of Stock</span>"
-                        )
-                        price_num = float(item.get('price', 0))
-                        price_display = f"₹{int(price_num)}" if price_num.is_integer() else f"₹{price_num}"
+                                    """,
+                                    unsafe_allow_html=True
+                                )
+                else:
+                    st.markdown(f"### 🔍 RAG Verification Panel (Top {len(rag_result['retrieved_items'])} Retrieved Context Items)")
+                    st.caption("This panel proves that Gemma 3 1B received ONLY these retrieved items from ChromaDB vector search as context.")
 
-                        st.markdown(
-                            f"""
-                            <div class='item-card'>
-                                <div style='display: flex; justify-content: space-between; align-items: center;'>
-                                    <h4 style='margin:0; color:#1F2937;'>#{idx} {item['name']}</h4>
-                                    <div>
-                                        <span class='badge badge-sim'>Similarity: {item['similarity_score']}</span>
-                                        <span class='badge badge-price'>{price_display}</span>
+                    for idx, item in enumerate(rag_result["retrieved_items"], start=1):
+                        if item.get("category") == "Document Chunk":
+                            st.markdown(
+                                f"""
+                                <div class='item-card'>
+                                    <div style='display: flex; justify-content: space-between; align-items: center;'>
+                                        <h4 style='margin:0; color:#1F2937;'>#{idx} 📄 {item['name']}</h4>
+                                        <div>
+                                            <span class='badge badge-sim'>Similarity: {item['similarity_score']}</span>
+                                            <span class='badge badge-avail'>Document Reference</span>
+                                        </div>
                                     </div>
+                                    <details open style='font-size: 0.85rem; color: #374151; margin-top: 0.6rem;'>
+                                        <summary>Raw Document Text Sent to Gemma 3 1B</summary>
+                                        <pre style='background:#F1F5F9; padding:0.6rem; border-radius:6px; font-size:0.8rem; font-family:monospace; white-space: pre-wrap;'>{item['document']}</pre>
+                                    </details>
                                 </div>
-                                <div style='margin-top: 0.5rem;'>
-                                    <span class='badge badge-protein'>💪 Protein: {item['protein']}</span>
-                                    <span class='badge badge-price'>🔥 {item['calories']}</span>
-                                    <span class='badge badge-price'>⭐ Rating: {item['rating']}/5</span>
-                                    <span class='badge badge-price'>🌶️ Spice: {item['spice_level']}</span>
-                                    {veg_badge}
-                                    {avail_badge}
+                                """,
+                                unsafe_allow_html=True
+                            )
+                        else:
+                            is_veg = bool(item.get("vegetarian"))
+                            veg_badge = (
+                                "<span class='badge badge-veg'>🌱 Vegetarian</span>"
+                                if is_veg
+                                else "<span class='badge badge-nonveg'>🍗 Non-Veg</span>"
+                            )
+                            is_avail = bool(item.get("availability"))
+                            avail_badge = (
+                                "<span class='badge badge-avail'>✅ In Stock</span>"
+                                if is_avail
+                                else "<span class='badge badge-out'>❌ Out of Stock</span>"
+                            )
+                            price_num = float(item.get('price', 0))
+                            price_display = f"₹{int(price_num)}" if price_num.is_integer() else f"₹{price_num}"
+                            rating_val = item.get('rating')
+                            rating_display = f"{rating_val}/5" if isinstance(rating_val, (int, float)) and rating_val > 0 else str(rating_val)
+
+                            st.markdown(
+                                f"""
+                                <div class='item-card'>
+                                    <div style='display: flex; justify-content: space-between; align-items: center;'>
+                                        <h4 style='margin:0; color:#1F2937;'>#{idx} {item['name']}</h4>
+                                        <div>
+                                            <span class='badge badge-sim'>Similarity: {item['similarity_score']}</span>
+                                            <span class='badge badge-price'>{price_display}</span>
+                                        </div>
+                                    </div>
+                                    <div style='margin-top: 0.5rem;'>
+                                        <span class='badge badge-protein'>💪 Protein: {item['protein']}</span>
+                                        <span class='badge badge-price'>🔥 {item['calories']}</span>
+                                        <span class='badge badge-price'>⭐ Rating: {rating_display}</span>
+                                        <span class='badge badge-price'>⏱️ Prep: {item.get('preparation_time', 'Not specified')}</span>
+                                        <span class='badge badge-price'>🌶️ Spice: {item['spice_level']}</span>
+                                        {veg_badge}
+                                        {avail_badge}
+                                    </div>
+                                    <p style='margin-top: 0.6rem; font-size: 0.9rem; color: #4B5563;'>
+                                        <b>Best For:</b> {item['best_for']}
+                                    </p>
+                                    <details style='font-size: 0.82rem; color: #6B7280; margin-top: 0.4rem;'>
+                                        <summary>Raw Vector Document Text sent to Gemma 3 1B</summary>
+                                        <pre style='background:#F1F5F9; padding:0.5rem; border-radius:6px; font-size:0.78rem; font-family:monospace;'>{item['document']}</pre>
+                                    </details>
                                 </div>
-                                <p style='margin-top: 0.6rem; font-size: 0.9rem; color: #4B5563;'>
-                                    <b>Best For:</b> {item['best_for']}
-                                </p>
-                                <details style='font-size: 0.82rem; color: #6B7280; margin-top: 0.4rem;'>
-                                    <summary>Raw Vector Document Text sent to Gemma 3 1B</summary>
-                                    <pre style='background:#F1F5F9; padding:0.5rem; border-radius:6px; font-size:0.78rem; font-family:monospace;'>{item['document']}</pre>
-                                </details>
-                            </div>
-                            """,
-                            unsafe_allow_html=True
-                        )
+                                """,
+                                unsafe_allow_html=True
+                            )
 
             except Exception as e:
                 st.error(f"Error processing RAG query: {e}")
+
+
+if __name__ == "__main__":
+    import sys
+    from streamlit.runtime import exists
+    if not exists():
+        from streamlit.web import cli as stcli
+        sys.argv = ["streamlit", "run", sys.argv[0]]
+        sys.exit(stcli.main())
+
+

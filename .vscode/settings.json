@@ -17,6 +17,16 @@
     "**/chroma_db": true
   },
   "python.analysis.exclude": [
-    "**/.venv"
-  ]
+    "**/.venv",
+    "**/__pyrefly_virtual__**",
+    "C:/__pyrefly_virtual__/**"
+  ],
+  "python.analysis.ignore": [
+    "**/__pyrefly_virtual__**",
+    "C:/__pyrefly_virtual__/**"
+  ],
+  "files.watcherExclude": {
+    "**/__pyrefly_virtual__**": true,
+    "C:/__pyrefly_virtual__/**": true
+  }
 }

@@ -57,10 +57,61 @@ def get_embedding(text: str) -> list[float]:
 # CHROMA COLLECTION
 # ==============================
 
+class LocalVectorStore:
+    def __init__(self, db_dir):
+        self.db_dir = db_dir
+        self.file_path = os.path.join(self.db_dir, "vector_store.json")
+        self.data = {"ids": [], "documents": [], "embeddings": [], "metadatas": []}
+        if os.path.exists(self.file_path):
+            try:
+                with open(self.file_path, "r", encoding="utf-8") as f:
+                    self.data = json.load(f)
+            except Exception:
+                pass
+
+    def count(self):
+        return len(self.data.get("ids", []))
+
+    def query(self, query_embeddings, n_results=10, include=None):
+        if not self.data.get("embeddings"):
+            return {"ids": [[]], "documents": [[]], "metadatas": [[]], "distances": [[]]}
+
+        import numpy as np
+        q_vec = np.array(query_embeddings[0], dtype=np.float32)
+        matrix = np.array(self.data["embeddings"], dtype=np.float32)
+
+        norm_q = np.linalg.norm(q_vec)
+        norm_matrix = np.linalg.norm(matrix, axis=1)
+
+        norm_q = 1.0 if norm_q == 0 else norm_q
+        norm_matrix[norm_matrix == 0] = 1.0
+
+        sim = np.dot(matrix, q_vec) / (norm_matrix * norm_q)
+        distances = 1.0 - sim
+
+        top_k = min(n_results, len(distances))
+        top_indices = np.argsort(distances)[:top_k]
+
+        res_ids = [self.data["ids"][i] for i in top_indices]
+        res_docs = [self.data["documents"][i] for i in top_indices]
+        res_meta = [self.data["metadatas"][i] for i in top_indices]
+        res_dist = [float(distances[i]) for i in top_indices]
+
+        return {
+            "ids": [res_ids],
+            "documents": [res_docs],
+            "metadatas": [res_meta],
+            "distances": [res_dist]
+        }
+
+
 def get_chroma_collection():
     """
-    Connect to the existing ChromaDB collection.
+    Connect to the existing vector store collection.
     """
+    json_path = os.path.join(CHROMA_DB_DIR, "vector_store.json")
+    if os.path.exists(json_path):
+        return LocalVectorStore(CHROMA_DB_DIR)
 
     if not os.path.exists(CHROMA_DB_DIR):
         raise FileNotFoundError(
@@ -68,13 +119,11 @@ def get_chroma_collection():
             "Please run 'python ingest.py' first."
         )
 
-    client = chromadb.PersistentClient(
-        path=CHROMA_DB_DIR
-    )
-
-    return client.get_collection(
-        name=COLLECTION_NAME
-    )
+    try:
+        client = chromadb.PersistentClient(path=CHROMA_DB_DIR)
+        return client.get_collection(name=COLLECTION_NAME)
+    except Exception:
+        return LocalVectorStore(CHROMA_DB_DIR)
 
 
 # ==============================
@@ -150,9 +199,9 @@ def retrieve_relevant_items(
 
         raw_rating = metadata.get("rating", 0)
         try:
-            rating_val = float(raw_rating)
+            rating_val = float(raw_rating) if raw_rating not in [None, "Not specified", "N/A"] else "Not specified"
         except (ValueError, TypeError):
-            rating_val = 0.0
+            rating_val = "Not specified"
 
         item = {
             "id": metadata.get("id"),
@@ -161,6 +210,8 @@ def retrieve_relevant_items(
             "category": metadata.get("category"),
             "protein": metadata.get("protein", "Not specified"),
             "calories": metadata.get("calories", "Not specified"),
+            "nutrition": metadata.get("nutrition", "Not specified"),
+            "preparation_time": metadata.get("preparation_time", "Not specified"),
             "spice_level": metadata.get("spice_level", "Medium"),
             "vegetarian": veg_val,
             "availability": avail_val,
@@ -355,17 +406,25 @@ IMPORTANT RULES:
                 else "Out of Stock"
             )
 
+            rating_display = (
+                f"{item['rating']}/5"
+                if isinstance(item['rating'], (int, float)) and item['rating'] > 0
+                else str(item['rating'])
+            )
+
             context_blocks.append(
                 f"Option {index}:\n"
-                f"Name: {item['name']}\n"
-                f"Price: ₹{item['price']}\n"
+                f"Item: {item['name']}\n"
                 f"Category: {item['category']}\n"
+                f"Price: ₹{item['price']}\n"
+                f"Rating: {rating_display}\n"
                 f"Protein: {item['protein']}\n"
                 f"Calories: {item['calories']}\n"
+                f"Nutrition: {item['nutrition']}\n"
+                f"Preparation Time: {item.get('preparation_time', 'Not specified')}\n"
                 f"Spice Level: {item['spice_level']}\n"
                 f"Diet: {veg_status}\n"
                 f"Availability: {availability}\n"
-                f"Rating: {item['rating']}/5\n"
                 f"Best For: {item['best_for']}"
             )
 
@@ -376,51 +435,27 @@ IMPORTANT RULES:
         system_prompt = f"""
 You are Campus Canteen Copilot.
 
-Your job is to recommend food ONLY from the
-menu items provided below.
+Your primary job is to assist users with canteen food & bakery recommendations strictly based on the retrieved context provided below.
 
 USER QUESTION:
 {query}
 
-AVAILABLE MENU ITEMS:
+RETRIEVED MENU CONTEXT:
 {context}
 
 IMPORTANT RULES:
 
-1. Recommend only items from the menu.
+1. OUT-OF-DATASET RULE: If the user asks for a specific food item or dish NOT present anywhere in the retrieved menu context above (e.g. Sushi, Pasta, Lobster, or non-canteen queries), state clearly:
+   "The requested item is not available on the menu."
+   However, for general inquiries, budget filters, listing requests, or questions about items in the context, list and answer using the matching items from the context.
 
-2. Carefully follow the user's:
-   - budget
-   - vegetarian/non-vegetarian preference
-   - spice preference
-   - nutrition requirements
-   - availability
-   - gym/workout requirements
-   - time requirements
+2. Recommend and answer ONLY using the items present in the retrieved context above.
 
-3. Never invent food items.
+3. Follow the user's constraints carefully (budget limit, vegetarian/non-veg diet, spice level, preparation time, nutrition, availability, rating).
 
-4. Never invent prices.
+4. DATA INTEGRITY & NO-HALLUCINATION RULE: NEVER invent food items, prices, ratings, nutrition facts, preparation times, or availability. Use ONLY values present in the retrieved context above. If a requested detail (such as rating, protein, calories, nutrition, or preparation time) is 'Not specified' or not present in the context, explicitly state that the detail is not specified/unavailable in the dataset instead of inventing a number or fact.
 
-5. Never invent nutrition information.
-
-6. If the user's requirements cannot be satisfied,
-   clearly say that no exact match is available.
-
-7. If there are multiple suitable items,
-   show the best 2-3 options.
-
-8. Explain briefly why each option is suitable.
-
-9. Mention:
-   - Name
-   - Price
-   - Protein
-   - Calories
-   - Spice level
-   - Rating
-
-Give a clear and concise answer.
+5. DIRECT ANSWER: Answer the user's question directly and concisely, listing matching items with their exact verified details (Name, Price in ₹, Preparation Time, Spice Level, Rating, Availability).
 """
 
     url = "http://localhost:11434/api/generate"
@@ -498,10 +533,35 @@ def run_rag_copilot(
         filtered_items
     )
 
+    # Check if query is out of dataset based on LLM response or low similarity scores
+    rec_lower = recommendation.lower()
+    out_keywords = [
+        "not available on the campus canteen menu",
+        "not present on the campus canteen menu",
+        "no exact match is available",
+        "not available in the documents",
+        "unable to find",
+        "couldn't find any relevant items",
+        "not available on the menu"
+    ]
+    is_out_of_dataset = any(kw in rec_lower for kw in out_keywords)
+
+    max_sim = 0.0
+    for item in filtered_items:
+        try:
+            score_str = str(item.get("similarity_score", "0%")).replace("%", "")
+            max_sim = max(max_sim, float(score_str))
+        except ValueError:
+            pass
+
+    if max_sim < 35.0 and not any(item.get("category") == "Document Chunk" for item in filtered_items):
+        is_out_of_dataset = True
+
     return {
         "query": query,
         "recommendation": recommendation,
-        "retrieved_items": filtered_items
+        "retrieved_items": filtered_items,
+        "is_out_of_dataset": is_out_of_dataset
     }
 
 
